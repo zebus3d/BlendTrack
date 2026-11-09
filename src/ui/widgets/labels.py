@@ -8,7 +8,7 @@ columna de la rejilla salía más ancha que las demás. En modo lista, el meta c
 la ruta pedía 666 px y la tarjeta entera 974 px en una ventana de 900.
 """
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QLabel, QLineEdit, QSizePolicy
 
@@ -169,6 +169,7 @@ class EditableLabel(ElidedLabel):
         editor.setText(self.text())
         editor.setGeometry(self.rect())
         editor.selectAll()
+        self._suspend_tilt()
         editor.show()
         editor.setFocus()
         editor.editingFinished.connect(self._commit)
@@ -180,11 +181,55 @@ class EditableLabel(ElidedLabel):
         if editor is None:
             return
         name = editor.text().strip()
-        editor.deleteLater()
+        self._close_editor(editor)
         if name and name != self.text():
             self.renamed.emit(name)
 
     def _cancel(self) -> None:
         editor, self._editor = self._editor, None
         if editor is not None:
-            editor.deleteLater()
+            self._close_editor(editor)
+
+    def _close_editor(self, editor: QLineEdit) -> None:
+        """Quita el campo y devuelve la inclinación a la tarjeta.
+
+        Se esconde **antes** de borrarlo (``deleteLater`` no es inmediato) para
+        que la foto que vuelve a tomar la capa inclinada no se lleve el campo
+        dentro. Y el aviso va con temporizador: al renombrar de verdad se rehace
+        la rejilla y esta tarjeta y su capa pueden estar ya borradas.
+        """
+        editor.hide()
+        editor.deleteLater()
+        card = self._owner_card()
+        if card is None:
+            return
+        card._inline_editing = False
+        overlay = getattr(card, "_tilt", None)
+        if (overlay is not None and getattr(card, "tilt_enabled", False)
+                and card.property("hover") == "true"):
+            QTimer.singleShot(0, overlay, overlay.resume)
+
+    def _suspend_tilt(self) -> None:
+        """Deja plana la tarjeta de la rejilla mientras se edita el nombre.
+
+        La capa que la inclina (``tilt.TiltOverlay``) pinta una foto de la
+        tarjeta **encima**: tapaba el campo de renombrado y lo que se escribía,
+        así que el doble clic parecía no dejar escribir. La marca en la tarjeta
+        evita además que el ratón la vuelva a inclinar hasta que se termine.
+        """
+        card = self._owner_card()
+        if card is None:
+            return
+        card._inline_editing = True
+        overlay = getattr(card, "_tilt", None)
+        if overlay is not None:
+            overlay.suspend()
+
+    def _owner_card(self):
+        """La tarjeta que contiene la etiqueta (la que sabe resaltarse), o None."""
+        parent = self.parentWidget()
+        while parent is not None:
+            if hasattr(parent, "set_hover"):
+                return parent
+            parent = parent.parentWidget()
+        return None

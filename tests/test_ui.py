@@ -7212,6 +7212,41 @@ class TiltTests(SettingsIsolated, unittest.TestCase):
         self.assertTrue(b._tilt.isVisible())
         self.assertTrue(b._tilt._opaque)
 
+    def test_renombrar_aparta_la_capa_que_taparia_el_campo(self):
+        """La capa inclinada pinta una foto de la tarjeta encima: con ella
+        visible, el doble clic abría el campo pero no se veía ni lo que se
+        escribía (parecía que no dejaba escribir)."""
+        from PySide6.QtTest import QTest
+        from PySide6.QtWidgets import QVBoxLayout, QWidget
+
+        from ui.widgets import cards
+        from ui.widgets.labels import EditableLabel
+
+        host = QWidget()
+        lay = QVBoxLayout(host)
+        card = cards.GridInstalledCard(_fake_installed("5.2.2"), False)
+        lay.addWidget(card)
+        host.resize(320, 300)
+        host.show()
+        self._host = host
+        self.app.processEvents()
+
+        card._set_hover(True)
+        overlay = card._tilt
+        self.assertTrue(overlay.isVisible())
+        title = card.findChild(EditableLabel)
+        title.start_editing()
+        self.assertIsNotNone(title._editor)
+        self.assertFalse(overlay.isVisible())
+        # Mientras se edita, entrar o salir con el ratón no vuelve a taparlo.
+        card._set_hover(False)
+        card._set_hover(True)
+        self.assertFalse(overlay.isVisible())
+        # Al terminar, si el ratón sigue encima, la inclinación vuelve.
+        title._commit()
+        QTest.qWait(50)
+        self.assertTrue(overlay.isVisible())
+
     def test_las_de_lista_no_se_inclinan(self):
         card = self._card("BuildCard")
         card._set_hover(True)

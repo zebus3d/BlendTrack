@@ -375,13 +375,13 @@ class _HoverCard:
             tick = getattr(self, "hover_tick", None)
             if tick is not None:
                 tick()
-        if self.tilt_enabled:
+        if self.tilt_enabled and not getattr(self, "_inline_editing", False):
             # La capa inclinada lleva su propio halo, que se inclina con ella.
             # El plano de la sombra (``lift_shadow``) sobraba: eran dos halos,
             # y el de debajo, apagándose con su propia animación, dejaba restos
             # en las tarjetas de al lado.
             tilt.tilt(self, on, point)
-        else:
+        elif not self.tilt_enabled:
             motion.lift_shadow(self, on)
 
     def hideEvent(self, event):

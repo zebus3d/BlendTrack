@@ -90,6 +90,11 @@ class TiltOverlay(QWidget):
         self._backdrop = QPixmap()
         self._opaque = True
         self._under = None
+        # Mientras se edita el nombre de la instalada (ver ``labels``) la capa
+        # no puede tapar el campo: pinta una foto de la tarjeta, no la tarjeta
+        # viva. ``suspend`` la retira y ``resume`` la devuelve si sigue el
+        # ratón encima.
+        self._suspended = False
         self._pixmap = card.grab()
         self._hover = False
         self._now = [0.0, 0.0, 1.0, 0.0]      # giro X, giro Y, escala, brillo
@@ -127,6 +132,10 @@ class TiltOverlay(QWidget):
         if not self._alive():
             return
         self._hover = on
+        if self._suspended:
+            # Se edita el nombre: la capa está retirada y no vuelve aunque el
+            # ratón entre o salga (lo decide ``resume`` al terminar).
+            return
         app = QApplication.instance()
         if on:
             app.installEventFilter(self)
@@ -173,6 +182,30 @@ class TiltOverlay(QWidget):
         self._now = [0.0, 0.0, 1.0, 0.0]
         self._goal = [0.0, 0.0, 1.0, 0.0]
         self.hide()
+
+    def suspend(self) -> None:
+        """Retira la capa mientras se edita el nombre de la tarjeta.
+
+        La capa pinta una **foto** de la tarjeta (``_pixmap``), tomada antes de
+        aparecer el campo de renombrado: tapaba el campo y lo que se escribía,
+        así que al hacer doble clic parecía que no dejaba escribir. Se deja la
+        tarjeta plana y viva hasta que acabe la edición.
+        """
+        self._suspended = True
+        self.finish()
+
+    def resume(self) -> None:
+        """Devuelve la inclinación al acabar la edición.
+
+        Solo si el ratón sigue encima (``hover``) y la tarjeta no se ha ido
+        (al renombrar de verdad se rehace la rejilla y esta se borra).
+        """
+        if not self._suspended:
+            return
+        self._suspended = False
+        if (self._alive() and self.card.isVisible()
+                and self.card.property("hover") == "true"):
+            self.hover(True)
 
     def _run(self) -> None:
         """Pone en marcha la animación, si no lo está ya.
