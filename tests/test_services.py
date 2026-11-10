@@ -952,6 +952,27 @@ class FindInstalledTests(unittest.TestCase):
         build = make_build("5.3.0", "alpha", "main", "f.tar.xz", build_hash="bbbbbbbbbbbb")
         self.assertIsNotNone(installed.find_installed([entry], build))
 
+    def test_la_candidata_no_es_la_estable_del_mismo_numero(self):
+        # Con la 5.3.0 candidate instalada, la 5.3.0 estable no está instalada:
+        # si lo estuviera, "Reemplazar" se paraba en "ya está instalada".
+        candidate = installed.InstalledBuild(
+            "blender-5.3.0", Path("/tmp/rc"), "5.3.0",
+            build_hash="f78a5e153839", branch="v53", risk="candidate")
+        stable = make_build("5.3.0", "stable", "v53", "f.tar.xz",
+                            build_hash="0123456789ab")
+        self.assertIsNone(installed.find_installed([candidate], stable))
+        # Y al revés: la estable instalada no es la candidata.
+        stable_entry = installed.InstalledBuild(
+            "blender-5.3.0-linux-x64", Path("/tmp/st"), "5.3.0",
+            build_hash="0123456789ab", branch="v53", risk="stable")
+        rc_build = make_build("5.3.0", "candidate", "v53", "f.tar.xz",
+                              build_hash="f78a5e153839")
+        self.assertIsNone(installed.find_installed([stable_entry], rc_build))
+        # Las dos juntas: cada una encuentra la suya.
+        both = [candidate, stable_entry]
+        self.assertIs(installed.find_installed(both, stable), stable_entry)
+        self.assertIs(installed.find_installed(both, rc_build), candidate)
+
     def test_una_custom_no_cuenta_como_la_oficial(self):
         # Una 5.2.0 parcheada y la 5.2.0 oficial son programas distintos: la
         # tienda no puede decir "ya la tienes" (ni lanzar la custom).

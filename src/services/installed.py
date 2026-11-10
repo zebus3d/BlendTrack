@@ -614,6 +614,14 @@ def find_installed(installed, build) -> InstalledBuild | None:
             continue
         if version_tuple(entry.version) != target:
             continue
+        # Una candidata o alfa de la 5.3.0 no es la 5.3.0 estable, aunque
+        # compartan número: con la candidata instalada, el aviso ofrecía la
+        # estable y al pulsar "Reemplazar" se paraba en "ya está instalada".
+        # Solo se compara cuando el marcador anota el riesgo; sin él (carpetas
+        # antiguas o ajenas) se sigue emparejando por versión, como siempre.
+        entry_risk = getattr(entry, "risk", "")
+        if entry_risk and (entry_risk == "stable") != (build.risk == "stable"):
+            continue
         if build.risk != "stable" and entry.build_hash and build.build_hash:
             if entry.build_hash != build.build_hash:
                 continue
