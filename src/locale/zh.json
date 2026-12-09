@@ -616,5 +616,11 @@
   "Thank you for supporting the project! Choose how much you would like to donate; PayPal will open in your browser.": "感谢你支持本项目！请选择你想捐赠的金额；将在浏览器中打开 PayPal。",
   "Donate": "捐赠",
   "Amount you want to donate, in euros.": "你想捐赠的金额（欧元）。",
-  "Open PayPal in your browser with this amount.": "在浏览器中打开 PayPal 并填入此金额。"
+  "Open PayPal in your browser with this amount.": "在浏览器中打开 PayPal 并填入此金额。",
+  "BlendTrack on GitHub": "GitHub 上的 BlendTrack",
+  "Open": "打开",
+  "Copy link": "复制链接",
+  "Open the BlendTrack page: downloads, source code\nand where to report a problem.": "打开 BlendTrack 页面：下载、源代码\n以及报告问题的地方。",
+  "Copy the link to share BlendTrack with others.": "复制链接，与他人分享 BlendTrack。",
+  "Link copied": "链接已复制"
 }

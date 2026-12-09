@@ -7,7 +7,7 @@ Modos de uso:
   nativo de Qt, por ejemplo) deja la pila de Python en el log.
 * ``python3 src/main.py --smoke``       -> lista versiones por consola (sin ventana).
 * ``python3 src/main.py --screenshot RUTA.png`` -> arranca, captura y sale.
-* ``python3 src/main.py --apply-update APP_DIR PID`` -> uso interno del auto-update.
+* ``python3 src/main.py --apply-update APP_DIR PID [EXE]`` -> uso interno del auto-update.
 * ``python3 src/main.py --grant-access CARPETA`` -> uso interno de Windows (UAC).
 
 La interfaz usa Qt Widgets (PySide6), que renderiza con el motor *raster* (CPU)
@@ -402,7 +402,11 @@ def _parser() -> argparse.ArgumentParser:
                              "the log file")
     parser.add_argument("--screenshot", metavar="PATH",
                         help="Save a screenshot after startup and quit")
-    parser.add_argument("--apply-update", nargs=2, metavar=("APP_DIR", "PID"),
+    # Dos o tres valores: ``APP_DIR PID [EXE_NAME]``. Las versiones anteriores
+    # lanzan el binario nuevo solo con los dos primeros, y tienen que seguir
+    # pudiendo actualizarse, así que el nombre del .exe es opcional.
+    parser.add_argument("--apply-update", nargs="+",
+                        metavar="APP_DIR PID [EXE_NAME]",
                         help="Internal: apply an update that was already "
                              "downloaded")
     parser.add_argument("--grant-access", metavar="FOLDER",
@@ -415,7 +419,8 @@ def _parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     """Punto de entrada: lee los argumentos y hace lo que toque."""
-    args = _parser().parse_args()
+    parser = _parser()
+    args = parser.parse_args()
 
     if args.grant_access:
         # Segundo proceso, ya elevado: concede permiso y termina sin abrir la
@@ -426,7 +431,9 @@ def main() -> None:
                                           args.for_user) else 1)
 
     if args.apply_update:
-        updater.apply_update(args.apply_update[0], args.apply_update[1])
+        if len(args.apply_update) not in (2, 3):
+            parser.error("--apply-update needs APP_DIR PID [EXE_NAME]")
+        updater.apply_update(*args.apply_update)
         return
 
     if args.smoke:

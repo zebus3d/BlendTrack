@@ -616,5 +616,11 @@
   "Thank you for supporting the project! Choose how much you would like to donate; PayPal will open in your browser.": "プロジェクトを支援していただきありがとうございます！寄付する金額を選んでください。ブラウザで PayPal が開きます。",
   "Donate": "寄付する",
   "Amount you want to donate, in euros.": "寄付する金額（ユーロ）。",
-  "Open PayPal in your browser with this amount.": "この金額でブラウザの PayPal を開く。"
+  "Open PayPal in your browser with this amount.": "この金額でブラウザの PayPal を開く。",
+  "BlendTrack on GitHub": "GitHub の BlendTrack",
+  "Open": "開く",
+  "Copy link": "リンクをコピー",
+  "Open the BlendTrack page: downloads, source code\nand where to report a problem.": "BlendTrack のページを開きます：ダウンロード、ソースコード、\n問題の報告先。",
+  "Copy the link to share BlendTrack with others.": "リンクをコピーして BlendTrack を共有します。",
+  "Link copied": "リンクをコピーしました"
 }

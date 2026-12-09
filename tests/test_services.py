@@ -2278,7 +2278,7 @@ class ApplyUpdateTests(unittest.TestCase):
     su carpeta: si se quedara, el usuario seguiría abriendo el de siempre.
     """
 
-    def _aplicar(self, staging, target):
+    def _aplicar(self, staging, target, *extra):
         """Ejecuta ``apply_update`` sobre carpetas de mentira; devuelve lo lanzado."""
         from services import updater
 
@@ -2289,8 +2289,78 @@ class ApplyUpdateTests(unittest.TestCase):
                 mock.patch.object(updater.subprocess, "Popen",
                                   side_effect=lambda args, **kwargs:
                                   lanzados.append(Path(args[0]).name)):
-            updater.apply_update(target, 0)
+            updater.apply_update(target, 0, *extra)
         return lanzados
+
+    def _carpetas(self, tmp):
+        from services import updater
+
+        staging = Path(tmp) / "staging"
+        staging.mkdir()
+        target = Path(tmp) / "app"
+        target.mkdir()
+        (staging / updater.EXE_NAME).write_bytes(b"nuevo")
+        return staging, target
+
+    def test_el_exe_renombrado_es_el_que_se_actualiza(self):
+        """Quien abre ``BlendTrack (1).exe`` tiene que ver la versión nueva.
+
+        Antes se escribía un ``BlendTrack.exe`` al lado: el usuario seguía
+        abriendo el suyo y "al reiniciar volvía a la versión anterior".
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            staging, target = self._carpetas(tmp)
+            (target / "BlendTrack (1).exe").write_bytes(b"viejo")
+
+            self.assertEqual(self._aplicar(staging, target, "BlendTrack (1).exe"),
+                             ["BlendTrack (1).exe"])
+            self.assertEqual((target / "BlendTrack (1).exe").read_bytes(), b"nuevo")
+
+    def test_un_nombre_con_carpetas_no_se_acepta(self):
+        from services import updater
+
+        with tempfile.TemporaryDirectory() as tmp:
+            staging, target = self._carpetas(tmp)
+            self.assertEqual(self._aplicar(staging, target, "..\\otro.exe"),
+                             [updater.EXE_NAME])
+            self.assertEqual(updater._installed_exe_name("../x.exe"),
+                             updater.EXE_NAME)
+
+    def test_el_exe_bloqueado_se_reintenta(self):
+        """El bootloader del onefile tiene el .exe bloqueado un rato al salir."""
+        from services import updater
+
+        real = updater.shutil.copy2
+        intentos = []
+
+        def copia(src, dst, *args, **kwargs):
+            intentos.append(dst)
+            if len(intentos) < 3:
+                raise PermissionError("archivo en uso")
+            return real(src, dst, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            staging, target = self._carpetas(tmp)
+            (target / updater.EXE_NAME).write_bytes(b"viejo")
+            with mock.patch.object(updater.shutil, "copy2", side_effect=copia), \
+                    mock.patch.object(updater, "COPY_RETRY_DELAY", 0):
+                self._aplicar(staging, target)
+            self.assertEqual((target / updater.EXE_NAME).read_bytes(), b"nuevo")
+            self.assertEqual(len(intentos), 3)
+
+    def test_si_no_se_libera_se_rinde_y_relanza(self):
+        """Mejor la app vieja que ninguna: tras el tope se relanza igual."""
+        from services import updater
+
+        with tempfile.TemporaryDirectory() as tmp:
+            staging, target = self._carpetas(tmp)
+            (target / updater.EXE_NAME).write_bytes(b"viejo")
+            with mock.patch.object(updater.shutil, "copy2",
+                                   side_effect=PermissionError("en uso")), \
+                    mock.patch.object(updater, "COPY_RETRY_TIMEOUT", 0):
+                self.assertEqual(self._aplicar(staging, target),
+                                 [updater.EXE_NAME])
+            self.assertEqual((target / updater.EXE_NAME).read_bytes(), b"viejo")
 
     def test_la_instalacion_normal_relanza_el_nombre_nuevo(self):
         from services import updater

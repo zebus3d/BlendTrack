@@ -15,6 +15,7 @@ pueda leer entero.
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -26,7 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from i18n import tr
-from services import autostart, detector
+from services import autostart, detector, net, opener
 from services import settings as settings_service
 from ui import theme as t
 from ui.widgets.buttons import CardButton, ChevronCombo, SwitchPill
@@ -459,6 +460,16 @@ class SettingsViewMixin:
         lay.addWidget(self.env_input)
         return card
 
+    def _open_project_page(self) -> None:
+        """Abre la página del proyecto (por ``opener``: entorno limpio)."""
+        if not opener.open_url(net.PROJECT_URL):
+            self._show_message(tr("Could not open the browser"))
+
+    def _copy_project_link(self) -> None:
+        """Copia el enlace del proyecto, para pasárselo a otra persona."""
+        QApplication.clipboard().setText(net.PROJECT_URL)
+        self._show_message(tr("Link copied"))
+
     def _settings_updates_card(self) -> QFrame:
         card, lay = settings_card("Updates", spacing=10)
 
@@ -514,6 +525,25 @@ class SettingsViewMixin:
         check.clicked.connect(lambda: self.check_updates(manual=True))
         row2.addWidget(check)
         lay.addLayout(row2)
+
+        # Dónde está el proyecto. Un usuario tuvo que buscar el GitHub a mano
+        # para informar de un fallo y pidió el enlace "para saber dónde buscar
+        # y poder compartirlo": por eso, además de abrirlo, se puede copiar.
+        row_web = QHBoxLayout()
+        web_label = QLabel(tr("BlendTrack on GitHub"))
+        web_label.setToolTip(net.PROJECT_URL)
+        row_web.addWidget(web_label)
+        row_web.addStretch()
+        open_web = CardButton(tr("Open"), tooltip=tr(
+            "Open the BlendTrack page: downloads, source code\n"
+            "and where to report a problem."))
+        open_web.clicked.connect(self._open_project_page)
+        row_web.addWidget(open_web)
+        copy_web = CardButton(tr("Copy link"), tooltip=tr(
+            "Copy the link to share BlendTrack with others."))
+        copy_web.clicked.connect(self._copy_project_link)
+        row_web.addWidget(copy_web)
+        lay.addLayout(row_web)
 
         # Series de Blender silenciadas con "Nunca" en su aviso de actualización:
         # la fila solo se ve si hay alguna, para poder reactivarlas.

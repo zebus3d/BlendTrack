@@ -616,5 +616,11 @@
   "Thank you for supporting the project! Choose how much you would like to donate; PayPal will open in your browser.": "¡Gracias por apoyar el proyecto! Elige cuánto quieres donar; se abrirá PayPal en tu navegador.",
   "Donate": "Donar",
   "Amount you want to donate, in euros.": "Cantidad que quieres donar, en euros.",
-  "Open PayPal in your browser with this amount.": "Abrir PayPal en el navegador con esta cantidad."
+  "Open PayPal in your browser with this amount.": "Abrir PayPal en el navegador con esta cantidad.",
+  "BlendTrack on GitHub": "BlendTrack en GitHub",
+  "Open": "Abrir",
+  "Copy link": "Copiar enlace",
+  "Open the BlendTrack page: downloads, source code\nand where to report a problem.": "Abre la página de BlendTrack: descargas, código fuente\ny dónde informar de un problema.",
+  "Copy the link to share BlendTrack with others.": "Copia el enlace para compartir BlendTrack con otras personas.",
+  "Link copied": "Enlace copiado"
 }

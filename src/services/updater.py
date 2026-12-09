@@ -445,7 +445,10 @@ def _apply_windows(archive: Path) -> bool:
         helper = candidates[0]
     try:
         subprocess.Popen(
-            [str(helper), "--apply-update", str(app_dir), str(os.getpid())],
+            # El nombre del .exe en marcha va también: si el usuario lo tiene
+            # como ``BlendTrack (1).exe``, ese es el que hay que reemplazar.
+            [str(helper), "--apply-update", str(app_dir), str(os.getpid()),
+             Path(sys.executable).name],
             creationflags=_DETACHED_PROCESS | _CREATE_NEW_PROCESS_GROUP,
             close_fds=True, env=opener.clean_env(),
         )
@@ -610,22 +613,81 @@ def _wait_for_exit(pid: int, timeout: int = 120) -> None:
         time.sleep(0.5)
 
 
-def _copy_tree(source: Path, target: Path) -> None:
+# Cuánto se insiste en copiar un fichero que sigue en uso (ver ``_copy_file``).
+COPY_RETRY_TIMEOUT = 30
+COPY_RETRY_DELAY = 0.5
+
+
+def _copy_file(source: Path, target: Path, timeout: float = None) -> bool:
+    """Copia un fichero reintentando mientras Windows lo tenga bloqueado.
+
+    Que el proceso de la app vieja haya salido no basta: en el ``.exe``
+    ``--onefile`` hay **dos** procesos, el *bootloader* de PyInstaller y,
+    debajo, el Python de la app (cuyo PID es el que recibimos). Al cerrarse la
+    app, el *bootloader* sigue vivo un rato borrando su carpeta temporal
+    (unos 100 MB, más si el antivirus mira cada fichero) y mantiene el
+    ``.exe`` bloqueado. Sin reintentos la copia fallaba con "archivo en uso",
+    se relanzaba el binario viejo y el usuario veía que "la actualización se
+    instala pero al reiniciar vuelve a la anterior".
+    """
+    timeout = COPY_RETRY_TIMEOUT if timeout is None else timeout
+    deadline = time.time() + timeout
+    while True:
+        try:
+            shutil.copy2(source, target)
+            return True
+        except OSError as error:
+            if time.time() >= deadline:
+                log(f"update copy failed: {error}")
+                return False
+            time.sleep(COPY_RETRY_DELAY)
+
+
+def _copy_tree(source: Path, target: Path, rename=None) -> list:
+    """Copia ``source`` sobre ``target``; devuelve los ficheros que fallaron.
+
+    ``rename`` es ``{nombre en source: nombre en target}`` para los ficheros
+    de la raíz que se llamen distinto en la instalación (el ``.exe``).
+    """
+    rename = rename or {}
+    failed = []
     for root, _dirs, files in os.walk(source):
         relative = Path(root).relative_to(source)
         (target / relative).mkdir(parents=True, exist_ok=True)
         for name in files:
-            try:
-                shutil.copy2(Path(root) / name, target / relative / name)
-            except OSError as error:
-                log(f"update copy failed: {error}")
+            dest_name = rename.get(name, name) if relative == Path(".") else name
+            destination = target / relative / dest_name
+            if not _copy_file(Path(root) / name, destination):
+                failed.append(destination)
+    return failed
 
 
-def apply_update(app_dir, pid) -> None:
+def _installed_exe_name(running_name) -> str:
+    """El nombre con el que hay que dejar el ``.exe`` nuevo.
+
+    El del que estaba en marcha, si nos lo dicen: quien lo tiene como
+    ``BlendTrack (1).exe`` (lo bajó dos veces) o lo renombró sigue abriendo
+    ese fichero, y escribir un ``BlendTrack.exe`` al lado dejaba el suyo sin
+    actualizar para siempre. El nombre viejo (``BlenderManager.exe``) no se
+    respeta: ese se sustituye por el nuevo y se borra (ver ``apply_update``).
+    Solo se acepta un nombre de fichero ``.exe`` pelado, sin carpetas.
+    """
+    # Las dos barras a mano: ``Path`` solo trata como separador la del sistema
+    # en el que corre, y en Linux (el CI) ``..\\x.exe`` pasaría por un nombre.
+    name = running_name or ""
+    if (not name or "/" in name or "\\" in name or name in (".", "..")
+            or name == LEGACY_EXE_NAME or not name.lower().endswith(".exe")):
+        return EXE_NAME
+    return name
+
+
+def apply_update(app_dir, pid, exe_name=None) -> None:
     """Espera al proceso antiguo, copia los ficheros nuevos y relanza.
 
     Se ejecuta desde el binario *nuevo* (extraído en staging), por lo que este
     proceso puede sobrescribir sin problema al .exe antiguo, que ya no corre.
+    ``exe_name`` es el nombre del ``.exe`` que estaba en marcha; las versiones
+    anteriores no lo pasan y entonces se usa ``BlendTrack.exe``.
     """
     target = Path(app_dir)
     source = Path(sys.executable).resolve().parent
@@ -636,8 +698,13 @@ def apply_update(app_dir, pid) -> None:
         _wait_for_exit(int(pid))
     except (TypeError, ValueError):
         log(f"update: invalid pid ({pid!r}), copying without waiting")
-    _copy_tree(source, target)
-    exe = target / EXE_NAME
+    installed_name = _installed_exe_name(exe_name)
+    failed = _copy_tree(source, target, rename={EXE_NAME: installed_name})
+    exe = target / installed_name
+    if exe in failed:
+        # Se relanza igual (mejor la app vieja que ninguna), pero que el log
+        # diga por qué el usuario sigue viendo la versión anterior.
+        log(f"update: no se pudo reemplazar {exe}; sigue la versión anterior")
     legacy = target / LEGACY_EXE_NAME
     if exe.is_file() and legacy.is_file():
         # Ya hay binario con el nombre nuevo: el viejo es un resto de cuando se
