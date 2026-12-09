@@ -116,8 +116,8 @@ def _propfind(url: str, timeout: int) -> bytes:
             "Depth": "1",
             "Authorization": "Basic " + BFA_AUTH,
         })
-    with urllib.request.urlopen(request, timeout=timeout,
-                                context=tls.ssl_context()) as response:
+    with net.urlopen(request, timeout=timeout,
+                     context=tls.ssl_context()) as response:
         return response.read()
 
 

@@ -139,8 +139,10 @@ class Downloader:
                 request = urllib.request.Request(url, headers=base)
                 # Con contexto explícito: si no, en Arch no encuentra las CAs y
                 # no se puede descargar nada (ver services/tls.py).
-                return urllib.request.urlopen(request, timeout=CONNECT_TIMEOUT,
-                                              context=tls.ssl_context())
+                # Por ``net.urlopen``: las cabeceras de la fuente pueden traer
+                # credenciales y no deben seguir a una redirección a otro host.
+                return net.urlopen(request, timeout=CONNECT_TIMEOUT,
+                                   context=tls.ssl_context())
             except urllib.error.HTTPError as error:
                 # 429 = "Too Many Requests": el servidor pide esperar, así que
                 # sí se reintenta (respetando ``Retry-After`` si lo manda). El

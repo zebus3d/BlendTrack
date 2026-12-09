@@ -775,7 +775,11 @@ Se descubrió en Arch (EndeavourOS) al no ofrecer la actualización a la 1.4.0.
 Por eso **todas** las llamadas pasan un contexto explícito:
 `services/tls.ssl_context()`, que localiza un almacén de CAs que exista de verdad
 (`/etc/ssl/certs/ca-certificates.crt` y compañía). Si añades una petición HTTP
-nueva, pásale el contexto; no uses `urlopen` a pelo. En el CI (Ubuntu) el fallo
+nueva, pásale el contexto; no uses `urlopen` a pelo. Y si la petición lleva
+credenciales (`Authorization`), ábrela con `services/net.urlopen`: el
+`urlopen` de `urllib` copia **todas** las cabeceras al seguir una redirección,
+también a otro host, y le entregaría la autenticación (lo vigila
+`tests/test_net.py`). En el CI (Ubuntu) el fallo
 no se reproduce, así que los tests solo cubren la función, no el síntoma.
 
 ### Y el tercero: `LD_LIBRARY_PATH` rompe los programas externos

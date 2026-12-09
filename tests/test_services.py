@@ -2687,7 +2687,7 @@ class DownloaderRetryTests(unittest.TestCase):
 
         d = self.downloader.Downloader()
         exito = object()
-        with mock.patch.object(self.downloader.urllib.request, "urlopen",
+        with mock.patch.object(self.downloader.net, "urlopen",
                                side_effect=[urllib.error.URLError("handshake"),
                                             exito]) as abrir, \
                 mock.patch.object(self.downloader, "RETRY_DELAY", 0):
@@ -2699,7 +2699,7 @@ class DownloaderRetryTests(unittest.TestCase):
 
         d = self.downloader.Downloader()
         error = urllib.error.HTTPError("https://x", 404, "Not Found", {}, None)
-        with mock.patch.object(self.downloader.urllib.request, "urlopen",
+        with mock.patch.object(self.downloader.net, "urlopen",
                                side_effect=error) as abrir:
             with self.assertRaises(urllib.error.HTTPError):
                 d._connect("https://x")
@@ -2710,7 +2710,7 @@ class DownloaderRetryTests(unittest.TestCase):
 
         d = self.downloader.Downloader()
         d.cancel()
-        with mock.patch.object(self.downloader.urllib.request, "urlopen",
+        with mock.patch.object(self.downloader.net, "urlopen",
                                side_effect=urllib.error.URLError("x")) as abrir:
             with self.assertRaises(urllib.error.URLError):
                 d._connect("https://x")
@@ -2724,7 +2724,7 @@ class DownloaderRetryTests(unittest.TestCase):
         error = urllib.error.HTTPError("https://x", 429, "Too Many Requests",
                                        {"Retry-After": "0"}, None)
         exito = object()
-        with mock.patch.object(self.downloader.urllib.request, "urlopen",
+        with mock.patch.object(self.downloader.net, "urlopen",
                                side_effect=[error, exito]) as abrir:
             self.assertIs(d._connect("https://x/asset.zip"), exito)
         self.assertEqual(abrir.call_count, 2)
@@ -2738,7 +2738,7 @@ class DownloaderRetryTests(unittest.TestCase):
         d = self.downloader.Downloader()
         threading.Timer(0.1, d.cancel).start()
         started = time.monotonic()
-        with mock.patch.object(self.downloader.urllib.request, "urlopen",
+        with mock.patch.object(self.downloader.net, "urlopen",
                                side_effect=urllib.error.URLError("x")) as abrir, \
                 mock.patch.object(self.downloader, "RETRY_DELAY", 30):
             with self.assertRaises(urllib.error.URLError):
